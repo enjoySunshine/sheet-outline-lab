@@ -11,7 +11,8 @@ Notes:
 1) geom2 conversion to:
      SVG GROUP containing a continous SVG PATH that contains the outlines of the geometry
 2) geom3 conversion to:
-     none
+     SVG GROUP containing a continous SVG PATH that contains the outlines of the top view (projection on the X/Y plane)
+     the height (Z) is not part of the image, only the length (X) and width (Y) of the geometry
 3) path2 conversion to:
      SVG GROUP containing a SVG PATH for each path
 */
@@ -31,7 +32,7 @@ Notes:
  * const { serializer, mimeType } = require('@jscad/svg-serializer')
  */
 
-const { geometries, maths, measurements, utils } = require('@jscad/modeling')
+const { extrusions, geometries, maths, measurements, utils } = require('@jscad/modeling')
 
 const stringify = require('onml/lib/stringify')
 
@@ -63,10 +64,11 @@ const serialize = (options, ...objects) => {
 
   objects = utils.flatten(objects)
 
-  // convert only 2D geometries
-  const objects2d = objects.filter((object) => geometries.geom2.isA(object) || geometries.path2.isA(object))
+  // convert 2D geometries as is, and 3D geometries to their top view (projection on the X/Y plane)
+  const objects2d = objects.filter((object) => geometries.geom2.isA(object) || geometries.path2.isA(object) || geometries.geom3.isA(object))
+    .map((object) => geometries.geom3.isA(object) ? toTopView(object) : object)
 
-  if (objects2d.length === 0) throw new Error('only 2D geometries can be serialized to SVG')
+  if (objects2d.length === 0) throw new Error('only 2D or 3D geometries can be serialized to SVG')
   if (objects.length !== objects2d.length) console.warn('some objects could not be serialized to SVG')
 
   options.statusCallback && options.statusCallback({ progress: 0 })
@@ -106,6 +108,19 @@ ${stringify(body, 2)}`
 
   options.statusCallback && options.statusCallback({ progress: 100 })
   return [svg]
+}
+
+/*
+ * Convert the given 3D geometry to its top view, i.e. the projection on the X/Y plane.
+ * The height (Z) is dropped, so the resulting 2D geometry only carries the length (X) and width (Y).
+ */
+const toTopView = (object) => {
+  const topView = extrusions.project({ axis: [0, 0, 1], origin: [0, 0, 0] }, object)
+  // keep the special attributes (if any) of the original geometry
+  if (object.color) topView.color = object.color
+  if (object.id) topView.id = object.id
+  if (object.class) topView.class = object.class
+  return topView
 }
 
 /*

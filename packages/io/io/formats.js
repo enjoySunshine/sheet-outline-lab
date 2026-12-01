@@ -90,7 +90,8 @@ const formats = {
     extension: 'svg',
     mimetype: 'image/svg+xml',
     deserializable: true,
-    convertGeom3: false,
+    // 3D geometries are converted to the top view (projection on the X/Y plane)
+    convertGeom3: true,
     convertGeom2: true
   },
   x3d: {
